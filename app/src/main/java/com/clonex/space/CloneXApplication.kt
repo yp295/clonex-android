@@ -48,6 +48,16 @@ class CloneXApplication : Application() {
                 base,
                 object : ClientConfiguration() {
                     override fun getHostPackageName(): String = base.packageName
+
+                    // Privacy fix (fork): disable the engine's automatic
+                    // crash-log upload. NewBlackbox's default
+                    // getLogSenderChatId() returns a hardcoded Telegram
+                    // chat ID ("-1003719573856") owned by the engine
+                    // author; on every crash it POSTs a full logcat dump
+                    // + device info to logs-sender-api.vercel.app.
+                    // Returning "" makes BlackBoxCore.sendLogs() return
+                    // immediately without sending anything.
+                    override fun getLogSenderChatId(): String = ""
                 }
             )
         } catch (e: Throwable) {

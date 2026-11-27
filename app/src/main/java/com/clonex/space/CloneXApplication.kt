@@ -61,7 +61,7 @@ class CloneXApplication : Application() {
                 }
             )
         } catch (e: Throwable) {
-            engineInitError = "attachBaseContext: ${e.message}"
+            recordInitFailure("attachBaseContext", base, e)
             Log.e(TAG, "engine init failed in attachBaseContext", e)
         }
         instance = this
@@ -72,13 +72,41 @@ class CloneXApplication : Application() {
         try {
             BlackBoxCore.get().doCreate()
         } catch (e: Throwable) {
-            engineInitError = "onCreate: ${e.message}"
+            recordInitFailure("onCreate", this, e)
             Log.e(TAG, "engine init failed in onCreate", e)
         }
         if (engineInitError == null) {
             engineInitOk = true
         }
         installCrashHandler()
+    }
+
+    /**
+     * Diagnostic (fork): record an engine init failure with the FULL
+     * exception — class name, message and stack trace — so Device Info
+     * shows it without needing logcat. The banner used to show only
+     * e.message, which truncates to a bare class name and hides the
+     * real cause. The trace goes to the same crash-last.txt that
+     * Device Info reads.
+     */
+    private fun recordInitFailure(phase: String, context: Context, e: Throwable) {
+        engineInitError = "$phase: ${e.javaClass.name}: ${e.message}"
+        try {
+            val stamp = SimpleDateFormat(
+                "yyyy-MM-dd HH:mm:ss", Locale.US
+            ).format(Date())
+            val text = StringBuilder()
+                .append("CloneX engine init failed ($phase) at $stamp\n")
+                .append("Android ${Build.VERSION.RELEASE} ")
+                .append("(SDK ${Build.VERSION.SDK_INT}) ")
+                .append("${Build.MANUFACTURER} ${Build.MODEL}\n")
+                .append("CloneX 3.0.0\n")
+                .append(Log.getStackTraceString(e))
+                .toString()
+            File(context.filesDir, CRASH_FILE).writeText(text)
+        } catch (ignored: Exception) {
+            // Never let the diagnostic write break startup.
+        }
     }
 
     /** Record the last uncaught crash (stack trace + device) for Device Info. */
